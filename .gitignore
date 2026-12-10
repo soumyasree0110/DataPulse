@@ -1,0 +1,19 @@
+# Environment variables and secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.env/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated reports
+reports/*.csv
+
+# IDE settings
+.vscode/
