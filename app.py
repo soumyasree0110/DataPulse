@@ -1,7 +1,11 @@
-
 import streamlit as st
 import pandas as pd
+import hashlib
+from pathlib import Path
+
 from mysql_database import get_connection
+from quality_engine import run_quality_checks
+from database import initialize_database, save_results
 
 # --------------------------------------------------
 # PAGE CONFIGURATION
@@ -23,6 +27,93 @@ st.markdown(
 
 st.divider()
 
+# --------------------------------------------------
+# UPLOAD AND PROCESS NEW BATCH
+# --------------------------------------------------
+
+st.subheader("📤 Upload a New Batch")
+
+uploaded_file = st.file_uploader(
+    "Choose a transaction CSV file",
+    type=["csv"]
+)
+
+if uploaded_file is not None:
+
+    try:
+        file_bytes = uploaded_file.getvalue()
+
+        incoming = pd.read_csv(
+            uploaded_file
+        )
+
+        required_columns = [
+            "transaction_id",
+            "customer_id",
+            "transaction_date",
+            "amount",
+            "payment_method"
+        ]
+
+        missing_columns = [
+            col for col in required_columns
+            if col not in incoming.columns
+        ]
+
+        if missing_columns:
+            st.error(
+                f"Missing required columns: {missing_columns}"
+            )
+
+        elif st.button("Process Batch"):
+
+            historical = pd.read_csv(
+                Path("data/historical_data.csv")
+            )
+
+            batch_hash = hashlib.sha256(
+                file_bytes
+            ).hexdigest()[:12]
+
+            batch_id = f"BATCH-{batch_hash}"
+
+            issues = run_quality_checks(
+                historical,
+                incoming
+            )
+
+            initialize_database()
+
+            saved = save_results(
+                batch_id,
+                incoming,
+                issues
+            )
+
+            if saved:
+                
+
+                st.success(
+                    f"Batch {batch_id} processed successfully!"
+                )
+
+                st.write(
+                    f"Records processed: {len(incoming)}"
+                )
+
+                st.write(
+                    f"Issues detected: {len(issues)}"
+                )
+
+                st.rerun()
+
+            else:
+                st.warning(
+                    "This batch has already been processed."
+                )
+
+    except Exception as e:
+        st.error(f"Processing failed: {e}")
 
 # --------------------------------------------------
 # MYSQL DATABASE FUNCTIONS
@@ -310,6 +401,7 @@ st.divider()
 st.caption(
     "DataPulse | Batch-Based Data Quality Monitoring | MySQL"
 )
+
 
 
 
